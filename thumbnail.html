@@ -1,0 +1,146 @@
+---
+layout: default
+---
+
+<style>
+  #inputurl {
+    width: 100%;
+    padding: 10px;
+    margin: 10px 0;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+  }
+
+  #generate {
+    padding: 10px 20px;
+    background-color: var(--link-color);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  
+  .thumbnail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 10px 0;
+  }
+
+  .result {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  
+  }
+  .result img {
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+
+</style>
+
+<section class="page_title">
+  <h1>Youtube 썸네일 가져오기</h1>
+</section>
+
+<section class="posts">
+  <p>- YouTube 동영상의 썸네일을 가져오는 도구입니다.</p>
+  <p>- 아래의 URL을 입력하고 "썸네일 가져오기" 버튼을 클릭하세요.</p>
+  <p>- 썸네일을 클릭하면 원본 크기로 열립니다.</p>
+  <p>- 썸네일을 다운로드하려면 마우스 오른쪽 버튼을 클릭하고 "이미지 저장"을 선택하세요.</p>
+  <p>- 썸네일을 클릭하면 원본 크기로 열립니다.</p>
+  <br>   
+  <div>
+    <div>
+      <input type="text" id="inputurl" name="inputurl" placeholder="https://www.youtube.com/watch?v=VIDEO_ID" /><br>
+      <button style="width: 100%;" id="generate" type="button">썸네일 가져오기</button><br>
+    
+    </div>
+    <br>
+    <div id="output"></div>
+  </div>
+</section>
+
+<script>
+  document.getElementById("generate").addEventListener("click", () => {
+    const input = document.getElementById("inputurl").value.trim();
+    const output = document.getElementById("output");
+    output.innerHTML = "";
+
+    if (!input) {
+      output.textContent = "URL 또는 동영상 ID를 입력하세요.";
+      return;
+    }
+
+    const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)?[a-zA-Z0-9_-]{11}$/;
+    if (!youtubeRegex.test(input)) {
+      output.textContent = "유효한 YouTube URL 또는 동영상 ID가 아닙니다.";
+      return;
+    }
+
+    try {
+      let videoId;
+      if (input.includes("youtube.com") || input.includes("youtu.be")) {
+        const url = new URL(input);
+        videoId = url.searchParams.get("v") || input.split("/").pop();
+      } else {
+        videoId = input;
+      }
+
+      if (!videoId || videoId.length !== 11) {
+        output.textContent = "유효한 YouTube 동영상 ID가 아닙니다.";
+        return;
+      }
+
+      const sizes = ["maxresdefault", "sddefault", "hqdefault", "mqdefault", "default"];
+      const size_num = ["1280x720", "640x480", "480x360", "320x180", "120x90"];
+      sizes.forEach((size, index) => {
+        const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/${size}.jpg`;
+        const section = document.createElement("div");
+        section.innerHTML = `
+        <div class="thumbnail">
+          <p>${size_num[index]}</p>
+          <div class="result">
+          <a href="${thumbnailUrl}">
+            <img src="${thumbnailUrl}">
+          </a>
+          </div>
+          <br>
+        </div>
+        `;
+        output.appendChild(section);
+      });
+
+    } catch (e) {
+      output.textContent = "URL 형식이 잘못되었습니다.";
+    }
+  });
+
+  document.getElementById("inputurl").addEventListener("keypress", (event) => {
+    if (event.key === "Enter") {
+      document.getElementById("generate").click();
+    }
+  });
+</script>
+
+<script src="https://giscus.app/client.js"
+data-repo="pozuhtuhv/pozuhtuhv.github.io"
+data-repo-id="R_kgDONmo7OQ"
+data-category="General"
+data-category-id="DIC_kwDONmo7Oc4CmCEh"
+data-mapping="pathname"
+data-strict="0"
+data-reactions-enabled="1"
+data-emit-metadata="0"
+data-input-position="bottom"
+data-theme="https://pozuhtuhv.github.io/assets/css/giscus.css"
+data-lang="en"
+crossorigin="anonymous"
+async>
+</script>

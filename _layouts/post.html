@@ -1,0 +1,135 @@
+---
+layout: default
+---
+
+<style>
+#markdown-toc,
+#markdown-toc ol,
+#markdown-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#markdown-toc{
+  --toc-top: clamp(72px, 24vh, 160px);
+  --toc-right: clamp(12px, 4vw, 40px);
+  position: fixed;
+  top: var(--toc-top);
+  right: var(--toc-right);
+  width: clamp(200px, 18vw, 240px);
+  max-height: min(70vh, calc(100vh - (2 * var(--toc-top))));
+  overflow: auto;
+  padding: 6px;
+  background: #282828f2;
+  border: 1px solid rgba(255,255,255,.06);
+  border-radius: 8px;
+  z-index: 99;
+}
+
+#markdown-toc a {
+  display: block;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--link-color);
+  text-decoration: none;
+  border-radius: 4px;
+}
+#markdown-toc a:hover { background: rgba(255,255,255,.06); }
+
+@media (max-width: 768px) {
+  #markdown-toc {
+    position: static;
+    width: 100%;
+    max-height: none;
+    margin: 12px 0;
+  }
+}
+</style>
+
+<section class="post">
+  {% assign minute=content | number_of_words | divided_by: 265 | plus: 1 %}
+  <h4 style="font-weight: lighter;">Categories : <a href="{{ site.url }}/categories/#{{ page.categories | join: ',' | downcase }}">{{ page.categories | join: ', ' }}</a></h4>
+  <h1 class="title">{{ page.title }}</h1>
+  <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }} - {% if page.minute %} {{page.minute}}{% else %}{{minute}}{% endif %}min read</time><br><br>
+  {{ content | replace: '<img ', '<img loading="lazy" decoding="async" ' }}
+  <br>
+  
+  <nav class="post-nav">
+    {% if page.previous %}
+    <a class="post-nav-item post-nav-prev" href="{{ page.previous | relative_url }}">
+      <div class="nav-arrow">이전글</div>
+      <span class="post-title">{{ page.previous.title }}</span>
+    </a>
+    {% endif %}
+    {% if page.next %}
+    <a class="post-nav-item post-nav-next" href="{{ page.next | relative_url }}">
+      <div class="nav-arrow">다음글</div>
+      <span class="post-title">{{ page.next.title }}</span>
+    </a>
+    {% endif %}
+</nav>
+</section>
+
+<div id="overlay" class="overlay">
+  <img id="overlay-img" src="" alt="확대 이미지">
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const images = document.querySelectorAll(".post img");
+  const overlay = document.getElementById("overlay");
+  const overlayImg = document.getElementById("overlay-img");
+  let isZoomed = false;
+  let scale = 2;
+  let currentIndex = 0;
+  const imageArray = Array.from(images);
+
+  images.forEach((img, index) => {
+      img.classList.add("zoom-img");
+      img.addEventListener("click", function () {
+          currentIndex = index;
+          showImage(img.src);
+      });
+  });
+
+  function showImage(src) {
+      overlay.style.display = "flex";
+      overlayImg.src = src;
+      overlayImg.style.transform = `scale(1)`;
+      overlayImg.style.cursor = "zoom-in";
+  }
+
+  function closeOverlay() {
+      overlay.style.display = "none";
+      overlayImg.style.transform = "scale(1)";
+      overlayImg.style.cursor = "zoom-in";
+      isZoomed = false;
+  }
+
+  overlayImg.addEventListener("click", function (e) {
+      if (!isZoomed) {
+          const rect = overlayImg.getBoundingClientRect();
+          const clickX = (e.clientX - rect.left) / rect.width;
+          const clickY = (e.clientY - rect.top) / rect.height;
+          overlayImg.style.transformOrigin = `${clickX * 100}% ${clickY * 100}%`;
+          overlayImg.style.transform = `scale(${scale})`;
+          overlayImg.style.cursor = "zoom-out";
+          isZoomed = true;
+      } else {
+          overlayImg.style.transform = "scale(1)";
+          overlayImg.style.cursor = "zoom-in";
+          isZoomed = false;
+      }
+  });
+
+  overlay.addEventListener("click", (e) => e.target === overlay && closeOverlay());
+  document.addEventListener("keydown", (e) => {
+    if (overlay.style.display !== "flex") return;   // 추가
+    if (e.key === "Escape") closeOverlay();
+    if (e.key === "ArrowRight" && currentIndex < imageArray.length - 1) showImage(imageArray[++currentIndex].src);
+    if (e.key === "ArrowLeft" && currentIndex > 0) showImage(imageArray[--currentIndex].src);
+  });
+});
+</script>

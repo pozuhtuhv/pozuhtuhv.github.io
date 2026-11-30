@@ -1,0 +1,106 @@
+---
+layout: default
+---
+
+<style>
+.category-btn {
+  padding: 0.5rem 1rem;
+  border: none;
+  background-color: #f5f5f5;
+  cursor: pointer;
+  color: #333;
+  border-radius: 0.4rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.category-btn:hover {
+  background-color: #e0e0e0;
+  color: #0073e6;
+}
+
+#category-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: #25262b;
+  padding: 8px;
+  border-radius: 6px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+}
+
+.category-item li {
+  margin-bottom: 0.5rem;
+}
+
+.category-item li a:hover {
+    text-decoration: underline;
+  }
+
+</style>
+
+<section class="page_title">
+  <h1>Categories</h1>
+</section>
+
+<section class="posts">
+    <!-- 카테고리 버튼 목록 -->
+    <div id="category-buttons">
+        {% for category in site.categories %}
+            <button class="category-btn" data-target="{{ category[0] | slugify }}">
+                {{ category[0] | upcase }}
+            </button>
+        {% endfor %}
+    </div>
+
+    <!-- 카테고리 목록 -->
+    <div id="category-list">
+        {% for category in site.categories %}
+            <div class="category-item" data-count="{{ category[1] | size }}" id="{{ category[0] | slugify }}">
+                <h2>{{ category[0] | upcase }} ({{ category[1] | size }})</h2>
+                    <ul>
+                        {% for post in category[1] %}
+                        <li>
+                            <a href="{{ post.url }}">{{ post.title }}</a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const categoryList = document.getElementById("category-list");
+      const categoryButtonsContainer = document.getElementById("category-buttons");
+    
+      if (!categoryList || !categoryButtonsContainer) return;
+    
+      const categories = Array.from(categoryList.getElementsByClassName("category-item"));
+      const buttons = Array.from(categoryButtonsContainer.getElementsByClassName("category-btn"));
+    
+      categories.sort((a, b) => {
+          return parseInt(b.getAttribute("data-count")) - parseInt(a.getAttribute("data-count"));
+      });
+    
+      categoryList.innerHTML = "";
+      categories.forEach(category => categoryList.appendChild(category));
+    
+      const sortedButtons = buttons.sort((a, b) => {
+          const countA = parseInt(document.getElementById(a.dataset.target).getAttribute("data-count"));
+          const countB = parseInt(document.getElementById(b.dataset.target).getAttribute("data-count"));
+          return countB - countA;
+      });
+    
+      categoryButtonsContainer.innerHTML = "";
+      sortedButtons.forEach(button => categoryButtonsContainer.appendChild(button));
+    
+      buttons.forEach(button => {
+          button.addEventListener("click", function () {
+              const targetCategory = document.getElementById(this.dataset.target);
+              if (targetCategory) {
+                  targetCategory.scrollIntoView({ behavior: "smooth" });
+              }
+          });
+      });
+    });
+</script>
