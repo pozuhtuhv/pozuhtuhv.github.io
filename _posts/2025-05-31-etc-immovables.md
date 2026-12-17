@@ -2,8 +2,8 @@
 title: "내 첫 독립, 부동산 계약 과정에서 배운 것들"
 description: "내 첫 독립, 부동산 계약 과정에서 배운 것들"
 layout: post
-categories: ["Daily"]
-published: true
+categories: ["ETC"]
+published: false
 date: 2025-05-31
 last_modified_at: 2025-05-31
 tags: [etc, 부동산, 독립]
