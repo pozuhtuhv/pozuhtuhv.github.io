@@ -138,16 +138,57 @@ layout: default
       return file;
     }
 
-    function canvasToWebp(canvas, quality) {
-      return new Promise((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (!blob || blob.type !== "image/webp") {
-            reject(new Error("이 브라우저는 WebP 저장을 지원하지 않습니다"));
-          } else {
-            resolve(blob);
-          }
-        }, "image/webp", quality / 100);
-      });
+    /* 브라우저가 canvas 로 WebP 를 저장할 수 있는지 (한 번만 검사) */
+    let nativeWebp = null;
+    function supportsNativeWebp() {
+      if (nativeWebp === null) {
+        const c = document.createElement("canvas");
+        c.width = c.height = 1;
+        const url = (c.toDataURL && c.toDataURL("image/webp")) || "";
+        nativeWebp = url.indexOf("data:image/webp") === 0;
+      }
+      return nativeWebp;
+    }
+
+    /* Safari 등 미지원 브라우저용 WASM 인코더 (필요할 때만 내려받음) */
+    let fallbackEncoder = null;
+    async function loadFallbackEncoder() {
+      if (fallbackEncoder) return fallbackEncoder;
+      const status = document.getElementById("webpStatus");
+      if (status) status.textContent = "WebP 변환 엔진을 불러오는 중... (처음 한 번만)";
+      try {
+        const base = "https://cdn.jsdelivr.net/npm/@jsquash/webp@1.5.0/";
+        const simdProbe = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);
+        const wasmName = WebAssembly.validate(simdProbe) ? "webp_enc_simd.wasm" : "webp_enc.wasm";
+        const mod = await import(base + "encode.js/+esm");
+        const res = await fetch(base + "codec/enc/" + wasmName);
+        if (!res.ok) throw new Error("wasm " + res.status);
+        const wasm = await WebAssembly.compile(await res.arrayBuffer());
+        await mod.init(wasm);
+        fallbackEncoder = mod;
+        return mod;
+      } catch (e) {
+        throw new Error("WebP 변환 엔진을 불러오지 못했습니다 (" + (e.message || e) + ")");
+      }
+    }
+
+    async function canvasToWebp(canvas, quality) {
+      if (supportsNativeWebp()) {
+        return new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => {
+            if (!blob || blob.type !== "image/webp") {
+              reject(new Error("이 브라우저는 WebP 저장을 지원하지 않습니다"));
+            } else {
+              resolve(blob);
+            }
+          }, "image/webp", quality / 100);
+        });
+      }
+      const enc = await loadFallbackEncoder();
+      const ctx = canvas.getContext("2d");
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const buf = await enc.default(img, { quality: quality });
+      return new Blob([buf], { type: "image/webp" });
     }
 
     async function convertOne(file, opt) {
@@ -281,16 +322,12 @@ layout: default
           : "이미지를 끌어다 놓거나 눌러서 선택";
       };
       input.addEventListener("change", showCount);
-      ["dragenter", "dragover"].forEach((t) =>
-        drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
-      ["dragleave", "drop"].forEach((t) =>
-        drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-      drop.addEventListener("drop", (e) => {
-        if (e.dataTransfer.files.length) {
-          input.files = e.dataTransfer.files;
-          showCount();
-        }
-      });
+
+      /* WebP 저장 미지원 브라우저는 변환 엔진을 따로 내려받음 */
+      if (!supportsNativeWebp()) {
+        document.getElementById("webpStatus").textContent =
+          "이 브라우저는 변환 엔진을 따로 내려받아 사용합니다. 처음 한 번 몇 초 걸리고, 큰 이미지는 더 느릴 수 있습니다.";
+      }
     });
 </script>
 
