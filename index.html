@@ -20,9 +20,9 @@ layout: default
   <ul id="search-results"></ul>
 </div>
 
-<section class="posts">
+<!-- <section class="posts">
   <h2 class="blog-header">
-    Recent POST [{{ site.posts.size | minus: review_posts.size }}]
+    Recent POST [{{ site.posts.size }}]
     <a href="{{ '/archive/' | relative_url }}" class="blog-more" id="blog-more">+</a>
   </h2>
   <ul>
@@ -34,6 +34,38 @@ layout: default
       </li>
       {% assign count = count | plus: 1 %}
       {% if count == 10 %}{% break %}{% endif %}
+    {% endfor %}
+  </ul>
+</section> -->
+
+{% assign other_posts = site.posts | where_exp: "p", "p.categories[0] != 'read'" %}
+
+<section class="posts">
+  <h2 class="blog-header">
+    Recent POST [{{ other_posts.size }}]
+    <a href="{{ '/archive/' | relative_url }}" class="blog-more" id="blog-more">+</a>
+  </h2>
+  <ul>
+    {% for post in other_posts limit: 10 %}
+      <li class="posts-item">
+        [{{ post.date | date: "%Y-%m-%d" }} - {{ post.categories[0] | slice: 0, 1 | upcase }}]&nbsp;
+        <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% assign read_posts = site.categories.READ %}
+<section class="posts posts-read">
+  <h3>
+    READ [{{ read_posts.size }}]
+  </h3>
+  <ul>
+    {% for post in read_posts limit: 10 %}
+      <li class="posts-item">
+        [{{ post.date | date: "%Y-%m-%d" }}]&nbsp;
+        <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+      </li>
     {% endfor %}
   </ul>
 </section>

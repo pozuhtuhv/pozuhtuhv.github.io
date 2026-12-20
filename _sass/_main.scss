@@ -683,3 +683,31 @@ tr:hover {
     background-color: #0056b3;
     transform: scale(1.1)
 }
+
+/* =========================
+   read 섹션 전용 스타일
+   (.posts 공통 스타일을 상속하고 일부만 덮어씀)
+   ========================= */
+.posts.posts-read {
+  border-top: 1px dashed rgba(128, 128, 128, 0.4);
+}
+
+.posts-read .blog-header {
+  color: #8b5e3c;
+}
+
+.posts-read .posts-item a {
+  color: #8b5e3c;
+}
+
+.posts-read .posts-item a:hover {
+  text-decoration: underline;
+}
+
+/* 다크모드를 쓰는 경우 */
+@media (prefers-color-scheme: dark) {
+  .posts-read .blog-header,
+  .posts-read .posts-item a {
+    color: #d4a373;
+  }
+}
