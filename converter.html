@@ -1,0 +1,361 @@
+---
+layout: default
+---
+
+<style>
+    input, select, textarea, .bluebutton {
+        margin-top: 10px;
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #444;
+        border-radius: 5px;
+        background: #252525;
+        color: #e0e0e0;
+        box-sizing: border-box;
+    }
+
+    .bluebutton {
+        background-color: var(--link-color);
+        color: white;
+        cursor: pointer;
+        border-radius: 5px;
+        font-weight: bold;
+    }
+
+    .bluebutton:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+    }
+
+    /* ===== WebP-Converter 전용 ===== */
+    .wt-drop {
+        display: block;
+        position: relative;
+        text-align: center;
+        cursor: pointer;
+        border: 2px dashed #444;
+        border-radius: 5px;
+        padding: 32px 16px;
+        background: #252525;
+        color: #e0e0e0;
+        transition: border-color .15s;
+    }
+    .wt-drop:hover,
+    .wt-drop:focus-within,
+    .wt-drop.over { border-color: var(--link-color); }
+    .wt-drop strong { display: block; margin-bottom: 4px; }
+    .wt-drop small { color: #999; }
+    .wt-drop input {
+        position: absolute; width: 1px; height: 1px;
+        margin: 0; padding: 0; border: 0; opacity: 0;
+    }
+
+    .wt-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 12px;
+        margin-top: 14px;
+    }
+    .wt-options label { display: block; font-size: .9em; color: #bbb; }
+    .wt-options select { color: #e0e0e0; cursor: pointer; }
+
+    /* 버튼 두 개를 좌우로 나란히 (간격: --wt-gap) */
+    .wt-actions {
+        --wt-gap: 12px;
+        display: flex;
+        gap: var(--wt-gap);
+        margin-top: 14px;
+    }
+    .wt-actions .bluebutton { flex: 1; margin-top: 0; padding: 14px 20px; font-size: 1.05em; }
+
+    #webpStatus { margin: 10px 0 0; color: #999; font-size: .92em; }
+
+    .wt-list { list-style: none; margin: 14px 0 0; padding: 0; }
+    .wt-item {
+        display: grid;
+        grid-template-columns: 56px 1fr auto;
+        gap: 12px;
+        align-items: center;
+        border: 1px solid #444;
+        border-radius: 5px;
+        background: #252525;
+        padding: 8px 12px;
+        margin-bottom: 8px;
+    }
+    .wt-item img, .wt-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 5px; background: #1a1a1a; }
+    .wt-name { font-weight: bold; overflow-wrap: anywhere; color: #e0e0e0; }
+    .wt-meta { font-size: .85em; color: #999; }
+    .wt-meta.err { color: #ff6b6b; }
+    .wt-save {
+        padding: 8px 14px;
+        border-radius: 5px;
+        background: var(--link-color);
+        color: white;
+        font-weight: bold;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 520px) {
+        .wt-actions { flex-direction: column; }
+        .wt-item { grid-template-columns: 56px 1fr; }
+        .wt-save { grid-column: 1 / -1; text-align: center; }
+    }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+    let webpResults = []; // { name, blob }
+
+    function formatSize(bytes) {
+      return bytes >= 1048576
+        ? (bytes / 1048576).toFixed(2) + "MB"
+        : Math.round(bytes / 1024) + "KB";
+    }
+
+    function isHeic(file) {
+      return /\.(heic|heif)$/i.test(file.name) || /heic|heif/i.test(file.type);
+    }
+
+    async function loadSource(file) {
+      if (isHeic(file)) {
+        if (typeof heic2any === "undefined") {
+          throw new Error("HEIC 변환 라이브러리를 불러오지 못했습니다");
+        }
+        const converted = await heic2any({ blob: file, toType: "image/png" });
+        return Array.isArray(converted) ? converted[0] : converted;
+      }
+      return file;
+    }
+
+    function canvasToWebp(canvas, quality) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (!blob || blob.type !== "image/webp") {
+            reject(new Error("이 브라우저는 WebP 저장을 지원하지 않습니다"));
+          } else {
+            resolve(blob);
+          }
+        }, "image/webp", quality / 100);
+      });
+    }
+
+    async function convertOne(file, opt) {
+      const source = await loadSource(file);
+      const bitmap = await createImageBitmap(source);
+
+      let w = bitmap.width;
+      let h = bitmap.height;
+      const longSide = Math.max(w, h);
+      if (longSide > opt.maxWidth) {
+        const ratio = opt.maxWidth / longSide;
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; // 투명 영역은 흰색으로 채움 (RGB 변환)
+      ctx.fillRect(0, 0, w, h);
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      if (bitmap.close) bitmap.close();
+
+      let blob = null;
+      let usedQuality = opt.startQuality;
+      for (let q = opt.startQuality; q >= opt.minQuality; q -= 5) {
+        blob = await canvasToWebp(canvas, q);
+        usedQuality = q;
+        if (blob.size <= opt.maxBytes) break;
+      }
+      return { blob, quality: usedQuality, w, h, over: blob.size > opt.maxBytes };
+    }
+
+    async function convertToWebp() {
+      const files = document.getElementById("inputImages").files;
+      const status = document.getElementById("webpStatus");
+      const list = document.getElementById("webpResults");
+
+      if (!files.length) {
+        status.textContent = "이미지를 먼저 선택하세요.";
+        return;
+      }
+
+      const startQuality = +document.getElementById("startQuality").value;
+      let minQuality = +document.getElementById("minQuality").value;
+      if (minQuality > startQuality) minQuality = startQuality;
+
+      const opt = {
+        maxWidth: +document.getElementById("maxWidth").value,
+        maxBytes: +document.getElementById("maxKB").value * 1024,
+        startQuality,
+        minQuality
+      };
+
+      list.textContent = "";
+      webpResults = [];
+      document.getElementById("zipButton").disabled = true;
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        status.textContent = `변환 중 ${i + 1} / ${files.length}`;
+
+        const li = document.createElement("li");
+        li.className = "wt-item";
+        li.innerHTML = '<div class="wt-thumb"></div><div><div class="wt-name"></div><div class="wt-meta">변환 중...</div></div><div></div>';
+        li.querySelector(".wt-name").textContent = file.name;
+        list.appendChild(li);
+        const meta = li.querySelector(".wt-meta");
+
+        try {
+          const out = await convertOne(file, opt);
+          const outName = file.name.replace(/\.[^.]+$/, "") + ".webp";
+          webpResults.push({ name: outName, blob: out.blob });
+
+          const url = URL.createObjectURL(out.blob);
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = "";
+          li.querySelector(".wt-thumb").replaceWith(img);
+
+          li.querySelector(".wt-name").textContent = outName;
+          meta.textContent = `${formatSize(file.size)} → ${formatSize(out.blob.size)} · ${out.w}×${out.h} · 품질 ${out.quality}` +
+            (out.over ? " · 목표 용량 초과" : "");
+
+          const link = document.createElement("a");
+          link.className = "wt-save";
+          link.href = url;
+          link.download = outName;
+          link.textContent = "저장";
+          li.lastElementChild.appendChild(link);
+        } catch (e) {
+          meta.className = "wt-meta err";
+          meta.textContent = "변환 실패: " + e.message;
+        }
+      }
+
+      status.textContent = `완료 (${webpResults.length} / ${files.length})`;
+      document.getElementById("zipButton").disabled = webpResults.length === 0;
+    }
+
+    async function downloadZip() {
+      if (typeof JSZip === "undefined") {
+        document.getElementById("webpStatus").textContent = "ZIP 라이브러리를 불러오지 못했습니다.";
+        return;
+      }
+      const zip = new JSZip();
+      const used = {};
+      webpResults.forEach((r) => {
+        let name = r.name;
+        if (used[name]) {
+          used[name]++;
+          name = name.replace(/\.webp$/, "_" + used[name] + ".webp");
+        } else {
+          used[name] = 1;
+        }
+        zip.file(name, r.blob);
+      });
+      const blob = await zip.generateAsync({ type: "blob" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "webp-images.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // 드래그 앤 드롭 + 선택된 파일 수 표시
+    document.addEventListener("DOMContentLoaded", () => {
+      const drop = document.getElementById("webpDrop");
+      const input = document.getElementById("inputImages");
+      const text = document.getElementById("webpDropText");
+
+      const showCount = () => {
+        text.textContent = input.files.length
+          ? `${input.files.length}장 선택됨 (다시 누르면 변경)`
+          : "이미지를 끌어다 놓거나 눌러서 선택";
+      };
+      input.addEventListener("change", showCount);
+      ["dragenter", "dragover"].forEach((t) =>
+        drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+      ["dragleave", "drop"].forEach((t) =>
+        drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+      drop.addEventListener("drop", (e) => {
+        if (e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          showCount();
+        }
+      });
+    });
+</script>
+
+<section class="page_title">
+  <h1>WebP-Converter</h1>
+</section>
+
+<section class="posts">
+  <p>- 이미지를 WebP로 변환하는 도구입니다. (JPG, PNG, WebP, HEIC)</p>
+  <p>- 긴 변이 설정값을 넘으면 비율을 유지해 줄이고, 목표 용량 이하가 될 때까지 품질을 낮춥니다.</p>
+  <p>- 파일은 서버로 전송되지 않고 브라우저 안에서만 처리됩니다.</p>
+</section>
+<hr>
+<section>
+  <label class="wt-drop" id="webpDrop">
+    <strong id="webpDropText">이미지를 끌어다 놓거나 눌러서 선택</strong>
+    <small>JPG, PNG, WebP, HEIC · 여러 장 가능</small>
+    <input type="file" id="inputImages" accept=".jpg,.jpeg,.png,.webp,.heic,.heif,image/*" multiple>
+  </label>
+
+  <div class="wt-options">
+    <label>최대 변의 길이
+      <select id="maxWidth">
+        <option value="800">800px (작게)</option>
+        <option value="1280">1280px</option>
+        <option value="1600">1600px</option>
+        <option value="1920" selected>1920px (기본)</option>
+        <option value="2560">2560px</option>
+        <option value="3840">3840px (4K)</option>
+      </select>
+    </label>
+    <label>최대 용량
+      <select id="maxKB">
+        <option value="200">200KB</option>
+        <option value="300">300KB</option>
+        <option value="500">500KB</option>
+        <option value="1024" selected>1MB (기본)</option>
+        <option value="2048">2MB</option>
+        <option value="5120">5MB</option>
+      </select>
+    </label>
+    <label>시작 품질
+      <select id="startQuality">
+        <option value="90">90 (고화질)</option>
+        <option value="85">85</option>
+        <option value="80">80</option>
+        <option value="75" selected>75 (기본)</option>
+        <option value="70">70</option>
+      </select>
+    </label>
+    <label>최저 품질
+      <select id="minQuality">
+        <option value="80">80</option>
+        <option value="70">70</option>
+        <option value="60" selected>60 (기본)</option>
+        <option value="50">50</option>
+        <option value="40">40</option>
+        <option value="30">30 (저화질)</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="wt-actions">
+    <button class="bluebutton" onclick="convertToWebp()">WebP로 변환</button>
+    <button class="bluebutton" id="zipButton" onclick="downloadZip()" disabled>전체 ZIP으로 받기</button>
+  </div>
+  <p id="webpStatus"></p>
+
+  <ul class="wt-list" id="webpResults"></ul>
+</section>
