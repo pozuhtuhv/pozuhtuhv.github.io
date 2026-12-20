@@ -106,7 +106,16 @@ layout: default
 <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-    let webpResults = []; // { name, blob }
+    let webpResults = []; /* { name, blob } */
+
+    /* 오류가 나면 상태 줄에 표시 (원인 확인용) */
+    function showWebpError(msg) {
+      const s = document.getElementById("webpStatus");
+      if (s) s.textContent = "오류: " + msg;
+    }
+    window.addEventListener("error", (e) => showWebpError(e.message));
+    window.addEventListener("unhandledrejection", (e) =>
+      showWebpError((e.reason && e.reason.message) || e.reason));
 
     function formatSize(bytes) {
       return bytes >= 1048576
@@ -158,7 +167,7 @@ layout: default
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#fff"; // 투명 영역은 흰색으로 채움 (RGB 변환)
+      ctx.fillStyle = "#fff"; /* 투명 영역은 흰색으로 채움 (RGB 변환) */
       ctx.fillRect(0, 0, w, h);
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(bitmap, 0, 0, w, h);
@@ -267,7 +276,7 @@ layout: default
       a.remove();
     }
 
-    // 드래그 앤 드롭 + 선택된 파일 수 표시
+    /* 드래그 앤 드롭 + 선택된 파일 수 표시 */
     document.addEventListener("DOMContentLoaded", () => {
       const drop = document.getElementById("webpDrop");
       const input = document.getElementById("inputImages");
