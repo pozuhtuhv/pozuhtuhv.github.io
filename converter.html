@@ -107,6 +107,7 @@ layout: default
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
     let webpResults = []; /* { name, blob } */
+    let selectedFiles = []; /* 선택하거나 끌어다 놓은 파일 */
 
     /* 오류가 나면 상태 줄에 표시 (원인 확인용) */
     function showWebpError(msg) {
@@ -219,7 +220,7 @@ layout: default
     }
 
     async function convertToWebp() {
-      const files = document.getElementById("inputImages").files;
+      const files = selectedFiles;
       const status = document.getElementById("webpStatus");
       const list = document.getElementById("webpResults");
 
@@ -317,11 +318,26 @@ layout: default
       const text = document.getElementById("webpDropText");
 
       const showCount = () => {
-        text.textContent = input.files.length
-          ? `${input.files.length}장 선택됨 (다시 누르면 변경)`
+        text.textContent = selectedFiles.length
+          ? `${selectedFiles.length}장 선택됨 (다시 누르면 변경)`
           : "이미지를 끌어다 놓거나 눌러서 선택";
       };
-      input.addEventListener("change", showCount);
+      input.addEventListener("change", () => {
+        selectedFiles = Array.from(input.files);
+        showCount();
+      });
+      ["dragenter", "dragover"].forEach((t) =>
+        drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+      ["dragleave", "drop"].forEach((t) =>
+        drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+      drop.addEventListener("drop", (e) => {
+        const dropped = Array.from(e.dataTransfer.files).filter((f) =>
+          /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));
+        if (dropped.length) {
+          selectedFiles = dropped;
+          showCount();
+        }
+      });
 
       /* WebP 저장 미지원 브라우저는 변환 엔진을 따로 내려받음 */
       if (!supportsNativeWebp()) {
